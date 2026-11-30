@@ -34,7 +34,9 @@ each weather condition. The percentile later becomes a 0–100 weather score.
 ## Condition definitions (MVP)
 
 Based on the `temp` field in nflverse `load_schedules()`. That field is the
-NFL gamebook's single reading near kickoff, in whole °F.
+NFL gamebook's single reading near kickoff, in whole °F. When the schedule's
+`temp` is blank, it is read from the same game's play-by-play `weather` text
+instead (see *Temperature fallback*).
 
 | Condition | Rule |
 |---|---|
@@ -42,7 +44,7 @@ NFL gamebook's single reading near kickoff, in whole °F.
 | **Extremely cold** | `temp <= 32` |
 | **Normal** | `33 <= temp <= 84` |
 | **Indoor** | `roof in (dome, closed)`, where temp is always blank. Its own condition: the weather-free baseline (decided, Q1) |
-| Unknown | outdoor game with blank `temp`, excluded until backfilled |
+| Unknown | outdoor game with no temperature in either the schedule or the play-by-play text. Excluded from every split. 3 games in 2020–2025 |
 
 ## Data reality (read before implementing)
 
@@ -92,8 +94,28 @@ What follows from this:
   | Indoor | 763 | 720 | 634 | 11 |
 
   At a 3-game minimum, only ~110 players get a hot percentile and ~183 get a
-  cold one. The V2 Open-Meteo backfill of the 152 unknown games will raise these
-  counts.
+  cold one. These counts are from the schedule temperature alone.
+- **After the play-by-play fallback** (see *Temperature fallback*), checked
+  against nflverse:
+
+  | Condition | Games | Players with ≥3 games | ≥5 games |
+  |---|---|---|---|
+  | Normal | 979 | — | — |
+  | Indoor | 521 | 720 | 634 |
+  | Extremely cold | 60 | 186 | 66 |
+  | Extremely hot | 52 | 153 | 47 |
+  | Unknown | 3 | — | — |
+
+  Most of the filled games were Normal, but Hot gains 10 games and about 43
+  more players reach the 3-game minimum (110 → 153).
+- **The 152 blank temps are a schedule-file gap, not missing data.** By
+  season: 2021: 11, 2022: 91, 2023: 41, 2024: 5, 2025: 4. The play-by-play
+  `weather` text has a temperature for 149 of them. It comes from the same
+  NFL game record, so it is no less reliable than the schedule `temp`. Only
+  3 games have no temperature anywhere: `2023_02_NYJ_DAL` (AT&T Stadium),
+  `2023_03_DAL_ARI` (State Farm Stadium, text reads "N/A Indoors") and
+  `2025_11_WAS_MIA` (Hard Rock Stadium). The first two have retractable
+  roofs, so they were probably played with the roof closed.
 - **The per-week team join works.** Joining nflverse `load_player_stats` to
   schedules on `season + week + team` matched all 38,171 player-week rows in
   2020–2025, so the `player_stats.team` column below is all that's needed.
@@ -186,7 +208,8 @@ Proposed (Prisma names, snake_case `@map`s as usual):
    - `game_id` (nflverse, PK), `season`, `week`, `home_team`, `away_team`
    - `roof`, `temp`, `wind`
    - `condition` (`hot | cold | normal | indoor | unknown`)
-   - `source` (`nflverse | open_meteo`), so backfilled rows can be told apart
+   - `temp_source` (`schedule | pbp_text`; V2 adds `open_meteo`), so filled
+     values can be told apart
    - V2: `humidity`, `precip_mm`, `snowfall_cm`, `wind_gust_mph`, plus
      rain / snow / wind tags
 2. **`player_stats.team`**, a new nullable column filled by `pull_stats.py`
@@ -214,9 +237,11 @@ Following the existing pattern:
 
 - **`backend/ingestions/pull_weather.py`** (new, Python, reuses
   `nflreadpy`). It loads schedules, labels each game's condition and upserts
-  `game_weather`. V2 adds an Open-Meteo backfill for outdoor games with
-  a blank `temp`, plus rain and snow amounts. Open-Meteo is free and needs
-  no API key, so this is an HTTP call from the same script.
+  `game_weather`. When an outdoor game's schedule `temp` is blank, it reads
+  the temperature from that game's play-by-play `weather` text (MVP, no
+  external API). V2 adds an Open-Meteo call for rain, snow and gusts.
+  Open-Meteo is free and needs no API key, so that is an HTTP call from the
+  same script.
 - **Computing the splits.** Recommendation: a SQL or Python step after
   `pull_weather.py` writes `player_weather_splits`. It runs after each
   week's `pull_stats.py`, then flushes the stats cache the same way
@@ -276,21 +301,45 @@ RANKS**. No new page or route.
 
 | Phase | Scope |
 |---|---|
-| **MVP (V1)** | nflverse temp → hot / cold / normal / indoor · splits table · percentiles · read API · player profile section |
-| **V2** | Open-Meteo backfill · rain, snow and extreme wind conditions (see *V2 follow-ups*) |
+| **MVP (V1)** | nflverse schedule temp, with play-by-play text as fallback → hot / cold / normal / indoor · splits table · percentiles · read API · player profile section |
+| **V2** | Open-Meteo pull · rain, snow and extreme wind conditions (see *V2 follow-ups*) |
 | **V3: score** | Turn percentiles into a 0–100 weather score |
 | Later | Forecast-driven view for upcoming games |
 
+## Temperature fallback (MVP)
+
+When an outdoor game's schedule `temp` is blank, take it from the same
+game's play-by-play `weather` text.
+
+- **Source:** nflverse `load_pbp()`, one `weather` value per `game_id`, for
+  example `"Sunny Temp: 58° F, Humidity: 50%, Wind: WSW 10 mph"`.
+- **Parsing:** extract the number after `Temp:`. If the text has no number
+  (e.g. `"N/A Indoors Temp: Humidity: Wind: mph"`) or is null, the game
+  stays `unknown`. Fill `wind` from the same text when the schedule's is
+  also blank.
+- **Only fills blanks.** A schedule `temp` is never overwritten.
+- **Labeling:** filled rows get `temp_source = pbp_text` and the same
+  hot / cold / normal rules as every other game.
+- **Why not Open-Meteo for this:** the text comes from the same NFL gamebook
+  as the schedule `temp`. It covers 149 of the 152 gaps, with no external
+  API, stadium coordinates or accuracy check needed. Open-Meteo is saved for
+  V2, where it adds data nflverse doesn't have.
+- **Remaining 3 unknown games** are left out of every split. Two are at
+  retractable-roof stadiums; reclassifying them as Indoor is possible but
+  not needed for the MVP.
+
 ## V2 follow-ups
 
-### Open-Meteo backfill (prerequisite for the rest of V2)
+### Open-Meteo pull
 
-Hourly historical weather at each stadium's coordinates, kickoff to
-kickoff + 3h, for every outdoor game. It fills the 152 blank-temp games
-(mostly 2022) and gives measured rain, snow and wind instead of kickoff
-labels. Needs a small stadium coordinates table keyed by nflverse
-`stadium_id`. New `game_weather` columns: `humidity`, `precip_mm`,
-`snowfall_cm`, `wind_gust_mph`.
+Hourly historical weather at each stadium's coordinates over the whole game
+window (kickoff to kickoff + 3h), for every outdoor game. This gives
+measured rain, snow and wind instead of kickoff labels. Needs a small
+stadium coordinates table (latitude, longitude, time zone) keyed by
+nflverse `stadium_id`, including international venues. nflverse `gameday` +
+`gametime` are US Eastern and must be converted to local time or UTC. New
+`game_weather` columns: `humidity`, `precip_mm`, `snowfall_cm`,
+`wind_gust_mph`. It can also fill the 3 games still missing a temperature.
 
 ### New conditions: rain, snow and extreme wind
 
@@ -308,8 +357,8 @@ get a tag.
 
 Notes for V2:
 - **Wind data already exists.** nflverse `wind` (mph at kickoff) is
-  already loaded with schedules, so extreme wind could ship before the
-  Open-Meteo backfill if needed. Gusts need Open-Meteo.
+  already loaded with schedules, so extreme wind could ship before the full
+  Open-Meteo pull if needed. Gusts need Open-Meteo.
 - **The baseline should exclude tagged games.** Once rain, snow and wind
   exist, a rainy 60°F game should leave the Normal baseline. Otherwise
   weather leaks into the baseline it's being compared against.
@@ -362,24 +411,35 @@ Each step is its own reviewable PR, in this order:
 4. **`backend/ingestions/pull_weather.py`.** Load regular-season schedules,
    label each game's condition and upsert `game_weather`. Supports
    `--seasons`, `--week` and `--dry-run` like `pull_stats.py`.
-5. **Splits step.** Compute baselines, averages, deltas and percentiles
+5. **Temperature fallback.** In `pull_weather.py`, fill blank schedule
+   temps from the play-by-play `weather` text, with
+   `temp_source = pbp_text`.
+6. **Splits step.** Compute baselines, averages, deltas and percentiles
    into `player_weather_splits` using `MIN_WEATHER_GAMES`, then flush the
    stats cache. It runs after each weekly `pull_stats.py`. Each run rebuilds
    the table from scratch, so running it twice gives the same result.
-6. **`backend/src/weather/` module.** Read-only `GET player-weather-splits`,
+7. **`backend/src/weather/` module.** Read-only `GET player-weather-splits`,
    with unit tests and a route doc in the backend `CLAUDE.md`.
-7. **Frontend data layer.** Add `frontend/lib/weatherSplits.ts` and the
+8. **Frontend data layer.** Add `frontend/lib/weatherSplits.ts` and the
    shared types in `frontend/types/PlayerTypes.ts`.
-8. **Frontend UI.** Add the Weather Splits section to
+9. **Frontend UI.** Add the Weather Splits section to
    `IndividualPlayerCardOverlay`, with component tests for every state.
-9. **V2.** Open-Meteo backfill, then rain, snow and extreme wind (see
-   *V2 follow-ups*).
+10. **V2.** Open-Meteo pull for every outdoor game, then rain, snow and
+    extreme wind (see *V2 follow-ups*).
 
 ## Verification plan
 
-- **Game labels.** `game_weather` counts for 2020–2025 regular season match
-  the nflverse check in *Data reality*: normal 841, indoor 521, unknown 152,
-  cold 59, hot 42.
+- **Game labels.** With the schedule temp alone, `game_weather` counts for
+  the 2020–2025 regular season match the nflverse check in *Data reality*:
+  normal 841, indoor 521, unknown 152, cold 59, hot 42.
+- **Temperature fallback.**
+  - Unknown drops from 152 to 3 (`2023_02_NYJ_DAL`, `2023_03_DAL_ARI`,
+    `2025_11_WAS_MIA`), with 149 rows marked `temp_source = pbp_text`.
+  - No game that had a schedule `temp` changes.
+  - Spot-check 2–3 filled 2022 games: the stored temp matches the number in
+    that game's play-by-play `weather` text.
+  - Final counts match *Data reality*: normal 979, indoor 521, cold 60,
+    hot 52, unknown 3.
 - **Team join.** Every 2020+ `player_stats` row for QB/RB/WR/TE/K has a
   `team` and matches exactly one `game_weather` row. The nflverse check
   matched 38,171 of 38,171 rows, so the target is 0 unmatched.
