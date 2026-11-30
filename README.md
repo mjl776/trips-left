@@ -1,5 +1,7 @@
 ## Overview
 
+**Live site:** [www.tripsleft.com](https://www.tripsleft.com)
+
 This application is a fantasy football optimizer that uses advanced metrics the average fan might not look at to help you identify the key players in your lineup.
 
 ## Features
