@@ -2,13 +2,27 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import IndividualPlayerCardOverlay from "./index";
 import type { PlayerStats } from "@/components/LineupSlotsList";
-import type { PlayerStatRank } from "@/types/PlayerTypes";
+import type { PlayerStatRank, PlayerWeatherSplits } from "@/types/PlayerTypes";
+import { kSplits, qbSplits } from "@/components/WeatherSplitsSection/fixtures";
+
+type WeatherResponse = PlayerWeatherSplits | null | "pending";
 
 function stubFetch(handlers: {
     viewPlayer?: PlayerStats | null;
     statRanks?: Record<string, PlayerStatRank | null>;
+    // One entry per request, in order; the last one repeats. null fails.
+    // Defaults to pending so tests about the rest of the card aren't affected.
+    weatherSplits?: WeatherResponse[];
 }) {
+    let weatherCalls = 0;
     const fetchMock = vi.fn((url: string) => {
+        if (url.includes("/player-weather-splits")) {
+            const responses = handlers.weatherSplits ?? ["pending"];
+            const response = responses[Math.min(weatherCalls++, responses.length - 1)];
+            if (response === "pending") return new Promise(() => {});
+            if (response === null) return Promise.resolve({ ok: false });
+            return Promise.resolve({ ok: true, json: async () => response });
+        }
         if (url.includes("/view-player")) {
             if (handlers.viewPlayer === null) return Promise.resolve({ ok: false });
             return Promise.resolve({ ok: true, json: async () => handlers.viewPlayer });
@@ -403,5 +417,97 @@ describe("IndividualPlayerCardOverlay", () => {
         unmount();
         expect(opener).toHaveFocus();
         opener.remove();
+    });
+
+    describe("weather splits", () => {
+        const weatherCalls = (fetchMock: ReturnType<typeof stubFetch>) =>
+            fetchMock.mock.calls.filter(([url]) => String(url).includes("/player-weather-splits"));
+
+        it("renders the section below ADVANCED METRIC RANKS once the splits load", async () => {
+            const fetchMock = stubFetch({ viewPlayer: qbStats, weatherSplits: [qbSplits] });
+
+            render(<IndividualPlayerCardOverlay playerId="p1" leagueId={null} season={2026} onClose={vi.fn()} />);
+
+            const section = await screen.findByRole("region", { name: "WEATHER SPLITS · 2020–2026" });
+            expect(await screen.findByText("22nd")).toBeInTheDocument();
+            const advanced = screen.getByText("ADVANCED METRIC RANKS");
+            expect(advanced.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(String(weatherCalls(fetchMock)[0][0])).toContain("playerId=p1");
+        });
+
+        it("shows the section skeleton while the rest of the card is already showing", async () => {
+            stubFetch({ viewPlayer: qbStats, weatherSplits: ["pending"] });
+
+            render(<IndividualPlayerCardOverlay playerId="p1" leagueId={null} season={2026} onClose={vi.fn()} />);
+
+            expect(await screen.findByRole("status", { name: "Loading weather splits" })).toBeInTheDocument();
+            expect(screen.getByText("Alpha Quarterback")).toBeInTheDocument();
+            expect(screen.getByText("ADVANCED METRIC RANKS")).toBeInTheDocument();
+        });
+
+        it("keeps the rest of the card working when the splits fail, and retries only the splits", async () => {
+            const fetchMock = stubFetch({ viewPlayer: qbStats, weatherSplits: [null, qbSplits] });
+            const onClose = vi.fn();
+
+            render(<IndividualPlayerCardOverlay playerId="p1" leagueId={null} season={2026} onClose={onClose} />);
+
+            expect(await screen.findByText("Couldn't load weather splits.")).toBeInTheDocument();
+            expect(screen.getByText("Alpha Quarterback")).toBeInTheDocument();
+            expect(screen.getByText("312.4")).toBeInTheDocument();
+
+            const viewPlayerCalls = () =>
+                fetchMock.mock.calls.filter(([url]) => String(url).includes("/view-player")).length;
+            const before = viewPlayerCalls();
+
+            fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+            expect(await screen.findByText("22nd")).toBeInTheDocument();
+            expect(weatherCalls(fetchMock)).toHaveLength(2);
+            expect(viewPlayerCalls()).toBe(before);
+
+            // The card's own controls still work.
+            fireEvent.click(screen.getByRole("button", { name: "Close" }));
+            expect(onClose).toHaveBeenCalled();
+        });
+
+        it("shows the kicker layout for K", async () => {
+            stubFetch({ viewPlayer: kStats, weatherSplits: [kSplits] });
+
+            render(<IndividualPlayerCardOverlay playerId="p3" leagueId={null} season={2026} onClose={vi.fn()} />);
+
+            expect(await screen.findByText("FG% (8 ATT.)")).toBeInTheDocument();
+            expect(screen.getByText(/than other kickers\.$/)).toBeInTheDocument();
+        });
+
+        it("hides the section and makes no request for DEF", async () => {
+            const fetchMock = stubFetch({ viewPlayer: defStats, weatherSplits: [qbSplits] });
+
+            render(<IndividualPlayerCardOverlay playerId="p4" leagueId={null} season={2026} onClose={vi.fn()} />);
+
+            await screen.findByText("Delta Defense");
+            await screen.findByText(/No advanced metrics are ranked for DEFs/);
+            expect(screen.queryByText(/WEATHER SPLITS/)).not.toBeInTheDocument();
+            expect(weatherCalls(fetchMock)).toHaveLength(0);
+        });
+
+        it("skips the splits for positions outside QB/RB/WR/TE/K", async () => {
+            const fetchMock = stubFetch({ viewPlayer: freeAgentStats });
+
+            render(<IndividualPlayerCardOverlay playerId="p5" leagueId={null} season={2026} onClose={vi.fn()} />);
+
+            await screen.findByText("Echo Freeagent");
+            expect(screen.queryByText(/WEATHER SPLITS/)).not.toBeInTheDocument();
+            expect(weatherCalls(fetchMock)).toHaveLength(0);
+        });
+
+        it("uses the stats the caller passed in and still fetches the splits", async () => {
+            const fetchMock = stubFetch({ weatherSplits: [qbSplits] });
+
+            render(
+                <IndividualPlayerCardOverlay playerId="p1" leagueId={null} season={2026} onClose={vi.fn()} initialStats={qbStats} />,
+            );
+
+            expect(await screen.findByText("22nd")).toBeInTheDocument();
+            expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/view-player"))).toBe(false);
+        });
     });
 });

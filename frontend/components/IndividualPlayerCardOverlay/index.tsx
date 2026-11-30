@@ -1,12 +1,14 @@
 "use client";
 
-import { FC, useEffect, useId, useState } from "react"
+import { FC, useCallback, useEffect, useId, useRef, useState } from "react"
 import styles from './page.module.css'
 import type { PlayerStats } from "@/components/LineupSlotsList";
-import type { PlayerStatRank } from "@/types/PlayerTypes";
+import type { PlayerStatRank, PlayerWeatherSplits } from "@/types/PlayerTypes";
+import WeatherSplitsSection, { type WeatherSplitsStatus } from "@/components/WeatherSplitsSection";
 import { API_BASE_URL } from "@/lib/api";
 import { formatOrdinal } from "@/lib/formatOrdinal";
 import { useDialog } from "@/lib/useDialog";
+import { fetchPlayerWeatherSplits, hasWeatherSplits } from "@/lib/weatherSplits";
 import { POSITION_RANKABLE_STATS, RANKABLE_STAT_LABELS } from "@/constants";
 
 type IndividualPlayerCardOverlayProps = {
@@ -86,6 +88,32 @@ const IndividualPlayerCardOverlay: FC<IndividualPlayerCardOverlayProps> = ({ pla
         fetchRanks();
     }, [playerStats, playerId, season]);
 
+    // Weather splits load on their own once the position is known, so the rest
+    // of the card never waits on them and a failure stays inside the section.
+    // DEF has no splits and never makes the request.
+    const [weatherStatus, setWeatherStatus] = useState<WeatherSplitsStatus>("loading");
+    const [weatherSplits, setWeatherSplits] = useState<PlayerWeatherSplits | null>(null);
+    const weatherRequest = useRef(0);
+    const showWeather = !!playerStats && hasWeatherSplits(playerStats.position);
+
+    const loadWeatherSplits = useCallback(async () => {
+        const request = ++weatherRequest.current;
+        const data = await fetchPlayerWeatherSplits(playerId);
+        // A retry supersedes an earlier request that comes back late.
+        if (request !== weatherRequest.current) return;
+        setWeatherSplits(data);
+        setWeatherStatus(data ? "ready" : "error");
+    }, [playerId]);
+
+    useEffect(() => {
+        if (showWeather) loadWeatherSplits();
+    }, [showWeather, loadWeatherSplits]);
+
+    const retryWeatherSplits = () => {
+        setWeatherStatus("loading");
+        loadWeatherSplits();
+    };
+
     return (
         <div className={styles.backdrop} onClick={onClose}>
             <div
@@ -162,6 +190,14 @@ const IndividualPlayerCardOverlay: FC<IndividualPlayerCardOverlayProps> = ({ pla
                                 : "No advanced metrics available for this player yet."}
                         </div>
                     )}
+
+                    <WeatherSplitsSection
+                        position={playerStats.position}
+                        status={weatherStatus}
+                        data={weatherSplits}
+                        fallbackSeasonTo={season}
+                        onRetry={retryWeatherSplits}
+                    />
                 </>}
             </div>
         </div>

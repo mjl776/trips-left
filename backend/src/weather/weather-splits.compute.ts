@@ -52,27 +52,18 @@ export type ComputedWeatherSplit = {
 
 const n = (value: number | null) => value ?? 0;
 
-// Per-game yards / EPA by position (PRD *Metrics*). Kickers use FG% instead.
+// Per-game yards / EPA by position (PRD *Metrics*): QBs count passing +
+// rushing, RBs/WRs/TEs count rushing + receiving. Kickers use FG% instead.
 function gameYards(g: PlayerWeatherGame): number {
-  switch (g.position) {
-    case 'QB':
-      return n(g.passYd) + n(g.rushYd);
-    case 'RB':
-      return n(g.rushYd) + n(g.recYd);
-    default:
-      return n(g.recYd);
-  }
+  return g.position === 'QB'
+    ? n(g.passYd) + n(g.rushYd)
+    : n(g.rushYd) + n(g.recYd);
 }
 
 function gameEpa(g: PlayerWeatherGame): number {
-  switch (g.position) {
-    case 'QB':
-      return n(g.passingEpa) + n(g.rushingEpa);
-    case 'RB':
-      return n(g.rushingEpa) + n(g.receivingEpa);
-    default:
-      return n(g.receivingEpa);
-  }
+  return g.position === 'QB'
+    ? n(g.passingEpa) + n(g.rushingEpa)
+    : n(g.rushingEpa) + n(g.receivingEpa);
 }
 
 type Totals = {

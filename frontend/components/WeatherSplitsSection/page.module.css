@@ -1,0 +1,275 @@
+/* Weather Splits section. Values mirror IndividualPlayerCardOverlay's own
+   section header, bar and empty-card styles so the section reads as part of
+   the card. No magenta or yellow anywhere here, including the error state. */
+
+.section {
+    min-width: 0;
+}
+
+/* Same as the overlay's .sectionHeader (ADVANCED METRIC RANKS). */
+.sectionHeader {
+    margin: 1.625rem 0 0.875rem;
+    font-size: 0.6875rem;
+    font-weight: var(--medium-bold);
+    line-height: normal;
+    letter-spacing: 0.14em;
+    color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+}
+
+/* Two equal panels. Each panel is a subgrid over three shared rows (title,
+   percentile slot, stats), so the dividers and stats line up across Hot and
+   Cold even when one subtitle wraps or one panel is under the minimum. */
+.panels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto auto;
+    gap: 0.875rem 0.625rem;
+}
+
+.panel {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    align-content: start;
+    min-width: 0;
+    padding: 1rem;
+    border-radius: 0.875rem;
+    border: 1px solid color-mix(in srgb, var(--foreground) 15%, transparent);
+    background: color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+
+.panelName {
+    font-size: 0.875rem;
+    font-weight: var(--medium-bold);
+    color: var(--secondary-text-color);
+}
+
+.subtitle {
+    margin-top: 0.125rem;
+    font-size: 0.6875rem;
+    color: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+}
+
+.percentileBlock,
+.slotMessage {
+    min-height: 2.5rem;
+}
+
+.percentileLine {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.375rem;
+}
+
+.percentileValue {
+    font-family: var(--font-orbitan);
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1.1;
+    color: var(--foreground);
+}
+
+.percentileWord {
+    font-size: 0.6875rem;
+    color: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+}
+
+/* Same track and fill as the overlay's advanced-metric bars. */
+.barTrack {
+    height: 4px;
+    margin-top: 0.625rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--secondary-text-color) 10%, transparent);
+    overflow: hidden;
+}
+
+.barFill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--foreground);
+}
+
+.slotMessage {
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+}
+
+.noGames {
+    font-size: 0.8125rem;
+    color: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+}
+
+.stats {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-top: 0.875rem;
+    border-top: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.statLabel {
+    font-size: 0.625rem;
+    font-weight: var(--medium-bold);
+    letter-spacing: 0.08em;
+    color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+}
+
+.statValue {
+    margin-top: 0.25rem;
+    font-family: var(--font-orbitan);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--secondary-text-color);
+}
+
+.statDelta {
+    margin-top: 0.1875rem;
+    font-size: 0.6875rem;
+    color: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+}
+
+.baselineBox {
+    margin-top: 0.625rem;
+    border-radius: 0.8rem;
+    border: 1px solid color-mix(in srgb, var(--foreground) 15%, transparent);
+    overflow: hidden;
+}
+
+.baselineLabel {
+    padding: 0.5rem 0.875rem;
+    font-size: 0.625rem;
+    font-weight: var(--medium-bold);
+    letter-spacing: 0.1em;
+    color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+}
+
+.baselineRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    border-top: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.rowLabel {
+    min-width: 0;
+}
+
+.rowName {
+    font-size: 0.8125rem;
+    color: var(--secondary-text-color);
+}
+
+.rowValues {
+    display: flex;
+    flex-shrink: 0;
+    gap: 1rem;
+}
+
+.value {
+    white-space: nowrap;
+    text-align: right;
+}
+
+.valueNumber {
+    font-family: var(--font-orbitan);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--secondary-text-color);
+}
+
+.valueUnit {
+    margin-left: 0.3125rem;
+    font-size: 0.6875rem;
+    color: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+}
+
+.rowMessage {
+    font-size: 0.75rem;
+    color: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+}
+
+.footnote {
+    margin: 0.75rem 0 0;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+}
+
+/* Neutral card for the error and no-splits states, like the overlay's
+   .emptyStats. */
+.messageCard {
+    padding: 1.125rem;
+    border-radius: 0.875rem;
+    border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+    background: color-mix(in srgb, var(--foreground) 3%, transparent);
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+}
+
+.errorTitle {
+    font-size: 0.875rem;
+    color: var(--secondary-text-color);
+}
+
+.errorBody {
+    margin-top: 0.375rem;
+}
+
+/* The app's outline retry button (ViewLineupPanel .retryButton), at a 44px
+   touch target. */
+.retryButton {
+    min-height: 44px;
+    margin-top: 0.875rem;
+    padding: 0 1.25rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--foreground) 45%, transparent);
+    background: none;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: var(--medium-bold);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.retryButton:hover {
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
+    border-color: var(--foreground);
+}
+
+/* Loading: static blocks, white at 8%, no shimmer. */
+.skeletonPanels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem;
+}
+
+.skeletonPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    padding: 1rem;
+    border-radius: 0.875rem;
+    border: 1px solid color-mix(in srgb, var(--foreground) 15%, transparent);
+    background: color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+
+.block {
+    display: block;
+    max-width: 100%;
+    border-radius: 0.375rem;
+    background: color-mix(in srgb, var(--secondary-text-color) 8%, transparent);
+}
+
+.skeletonBaseline {
+    width: 100%;
+    height: 7rem;
+    margin-top: 0.625rem;
+}

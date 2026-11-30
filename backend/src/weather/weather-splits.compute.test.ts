@@ -84,9 +84,16 @@ describe('computeWeatherSplits', () => {
         game('wr', 'WR', 'normal', {
           recYd: 90,
           receivingEpa: 4,
-          rushYd: 10, // ignored for WRs
+          rushYd: 10, // WRs count rushing too (jet sweeps, gadget plays)
+          rushingEpa: 0.5,
+          passYd: 99, // ignored for WRs
         }),
-        game('te', 'TE', 'normal', { recYd: 40, receivingEpa: 1 }),
+        game('te', 'TE', 'normal', {
+          recYd: 40,
+          receivingEpa: 1,
+          rushYd: 2,
+          rushingEpa: -0.25,
+        }),
       ],
       3,
       AT,
@@ -101,12 +108,97 @@ describe('computeWeatherSplits', () => {
       avgEpa: 3.5,
     });
     expect(find(rows, 'wr', 'normal')).toMatchObject({
-      avgYards: 90,
-      avgEpa: 4,
+      avgYards: 100,
+      avgEpa: 4.5,
     });
     expect(find(rows, 'te', 'normal')).toMatchObject({
+      avgYards: 42,
+      avgEpa: 0.75,
+    });
+  });
+
+  it('pools the baseline over all normal + indoor games, not an average of the two rows', () => {
+    const rows = computeWeatherSplits(
+      [
+        // 3 normal games at 100 yds and 1 indoor game at 20 yds: pooled is
+        // 320 / 4 = 80; averaging the two rows would give (100 + 20) / 2 = 60.
+        ...repeat(3, () =>
+          game('rb', 'RB', 'normal', { rushYd: 100, rushingEpa: 2 }),
+        ),
+        game('rb', 'RB', 'indoor', { rushYd: 20, rushingEpa: -2 }),
+        ...repeat(3, () =>
+          game('rb', 'RB', 'hot', { rushYd: 50, rushingEpa: 0 }),
+        ),
+      ],
+      3,
+      AT,
+    );
+
+    expect(find(rows, 'rb', 'normal').avgYards).toBe(100);
+    expect(find(rows, 'rb', 'indoor').avgYards).toBe(20);
+    expect(find(rows, 'rb', 'hot')).toMatchObject({
+      baselineGames: 4,
+      baselineAvgYards: 80,
+      baselineAvgEpa: 1, // (3 * 2 - 2) / 4, not (2 + -2) / 2 = 0
+      deltaYards: -30,
+      deltaEpa: -1,
+    });
+  });
+
+  it('pools the kicker baseline by attempts across normal + indoor', () => {
+    const rows = computeWeatherSplits(
+      [
+        // Normal 9/10, indoor 1/5: pooled 10/15 = 66.67%, not (90 + 20) / 2.
+        game('k', 'K', 'normal', { fgMade: 9, fgMiss: 1 }),
+        game('k', 'K', 'indoor', { fgMade: 1, fgMiss: 4 }),
+      ],
+      3,
+      AT,
+    );
+    expect(find(rows, 'k', 'normal').baselineFgPct).toBe(66.67);
+  });
+
+  it('leaves deltas and percentiles null when a player has no baseline games', () => {
+    const rows = computeWeatherSplits(
+      [
+        ...repeat(3, () => game('wr', 'WR', 'cold', { recYd: 60 })),
+        // Another WR so the cold group has someone else to rank against.
+        game('wr2', 'WR', 'normal', { recYd: 60 }),
+        ...repeat(3, () => game('wr2', 'WR', 'cold', { recYd: 40 })),
+      ],
+      3,
+      AT,
+    );
+    expect(find(rows, 'wr', 'cold')).toMatchObject({
+      games: 3,
+      avgYards: 60,
+      baselineGames: 0,
+      baselineAvgYards: null,
+      deltaYards: null,
+      deltaEpa: null,
+      yardsDeltaPct: null,
+      epaDeltaPct: null,
+    });
+    // wr2 is ranked alone in its group.
+    expect(find(rows, 'wr2', 'cold').yardsDeltaPct).toBe(50);
+  });
+
+  it('ranks at exactly the minimum and not one game below it', () => {
+    const games = [
+      // Two players with a baseline: one with exactly 3 cold games, one with 2.
+      game('three', 'TE', 'normal', { recYd: 50 }),
+      ...repeat(3, () => game('three', 'TE', 'cold', { recYd: 40 })),
+      game('two', 'TE', 'normal', { recYd: 50 }),
+      ...repeat(2, () => game('two', 'TE', 'cold', { recYd: 40 })),
+    ];
+    const rows = computeWeatherSplits(games, 3, AT);
+    expect(find(rows, 'three', 'cold').epaDeltaPct).not.toBeNull();
+    expect(find(rows, 'two', 'cold')).toMatchObject({
+      games: 2,
       avgYards: 40,
-      avgEpa: 1,
+      deltaYards: -10,
+      epaDeltaPct: null,
+      yardsDeltaPct: null,
     });
   });
 

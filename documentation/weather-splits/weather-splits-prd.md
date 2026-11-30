@@ -135,9 +135,14 @@ Per player, per condition. "Game" means a week with a `player_stats` row.
 |---|---|---|
 | QB | `pass_yd + rush_yd` (decided, Q4/Q9) | `passing_epa + rushing_epa` |
 | RB | `rush_yd + rec_yd` | `rushing_epa + receiving_epa` |
-| WR | `rec_yd` | `receiving_epa` |
-| TE | `rec_yd` | `receiving_epa` |
+| WR | `rush_yd + rec_yd` (decided, Q11) | `rushing_epa + receiving_epa` |
+| TE | `rush_yd + rec_yd` (decided, Q11) | `rushing_epa + receiving_epa` |
 | K | **FG%** only | n/a |
+
+A "game" is a regular-season week with a `player_stats` row. nflverse writes
+a row only when the player recorded a stat, so a week on the field with no
+stat is not counted. Counting snaps instead would need a separate nflverse
+snap-counts ingestion; not in the MVP.
 
 Kickers (decided, Q5/Q10):
 - **FG%** = total FGs made (sum of `fg_made_*` tiers) ÷ total FG attempts
@@ -269,8 +274,10 @@ RANKS**. No new page or route.
 - **Header:** `WEATHER SPLITS · 2020–<latest season>`. The card's `season`
   prop drives the rest of the card, but splits always cover the whole
   pooled window, so the header says so.
-- **Layout:** one row per condition (Hot, Cold, Normal, Indoor) with these
-  columns:
+- **Layout (shipped: "Extremes first", layout B):** Hot and Cold panels side
+  by side (percentile, yards and EPA with deltas; FG% for K), then a
+  Normal + Indoor baseline box with averages only. See the design brief.
+  The data per condition is:
 
   | Column | QB / RB / WR / TE | K |
   |---|---|---|
@@ -398,6 +405,12 @@ Notes for V2:
    and QB yards now include rushing (`pass_yd + rush_yd`) to match. Both
    columns are already in `player_stats`.
 10. ~~**Kicker metrics**~~ **Decided:** FG% replaces FGs made per game.
+11. ~~**WR/TE yards and EPA**~~ **Decided:** WRs and TEs count rushing +
+    receiving, like RBs, so every non-QB position is measured on scrimmage
+    production (changed from receiving only).
+12. ~~**Which percentile the UI shows**~~ **Decided:** the EPA-change
+    percentile (`epa_delta_pct`) for QB/RB/WR/TE and the FG%-change
+    percentile for K. The yards percentile is stored but not shown.
 
 ## Build order
 
