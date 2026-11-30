@@ -30,3 +30,8 @@ export const POSITION_RANKABLE_STATS: Record<string, string[]> = {
   WR: ["targetShare", "receivingAirYards", "wopr"],
   TE: ["targetShare", "receivingAirYards", "wopr"],
 };
+// Mirrors WEATHER_CONDITIONS / RANKED_CONDITIONS / WEATHER_POSITIONS in
+// backend/src/weather/weather.models.ts. DEF has no weather splits.
+export const WEATHER_CONDITIONS = ["hot", "cold", "normal", "indoor"] as const;
+export const RANKED_WEATHER_CONDITIONS: readonly string[] = ["hot", "cold"];
+export const WEATHER_POSITIONS: readonly string[] = ["QB", "RB", "WR", "TE", "K"];
