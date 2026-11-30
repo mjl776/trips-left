@@ -61,24 +61,33 @@ backend/
 │   │   ├── scoring.ts              # calculateFantasyPoints / realizedToStatLine — shared scoring logic, reused by trade module
 │   │   └── projections.module.ts
 │   │
-│   └── trade/                   # 1-for-1 trade evaluator (see src/trade/CLAUDE.md)
-│       ├── trade.controller.ts    # POST simulate-trade
-│       ├── trade.service.ts
-│       ├── trade.models.ts
-│       └── trade.module.ts
+│   ├── trade/                   # 1-for-1 trade evaluator (see src/trade/CLAUDE.md)
+│   │   ├── trade.controller.ts    # POST simulate-trade
+│   │   ├── trade.service.ts
+│   │   ├── trade.models.ts
+│   │   └── trade.module.ts
+│   │
+│   └── weather/                 # weather splits (documentation/weather-splits/), read-only
+│       ├── weather.controller.ts  # GET player-weather-splits?playerId=
+│       ├── weather.service.ts     # reads stored rows, cached under stats:weather-splits:<id>
+│       ├── weather.models.ts      # DTOs + condition/position constants (mirrored in frontend/types/PlayerTypes.ts)
+│       ├── weather-splits.compute.ts  # pure splits math, used by scripts/computeWeatherSplits.ts
+│       └── weather.module.ts
 │
 ├── prisma/
-│   ├── schema.prisma             # models: Player, League, Roster, RosterPlayer, Projection, PlayerStats
+│   ├── schema.prisma             # models: Player, League, Roster, RosterPlayer, Projection, PlayerStats, GameWeather, PlayerWeatherSplit
 │   └── migrations/                # timestamped SQL migrations, chronological
 │
 ├── generated/prisma/             # `prisma generate` output — gitignored, not source
 │
 ├── ingestions/                   # Python scripts pulling real historical NFL stats from nflverse
-│   ├── pull_stats.py
+│   ├── pull_stats.py             # player_stats (incl. each week's team)
+│   ├── pull_weather.py           # game_weather: kickoff condition per regular-season game
 │   └── requirements.txt
 │
 ├── scripts/                      # one-off/maintenance TS scripts
 │   ├── calculateHistoricalPoints.ts
+│   ├── computeWeatherSplits.ts   # rebuilds player_weather_splits; runs after pull_weather.py
 │   └── syncPlayers.ts
 │
 ├── data/                         # cached external API data dumps — gitignored
@@ -124,7 +133,7 @@ Every feature module follows the same four-file layout: `*.module.ts` (registers
 Every `*.controller.ts` and `*.service.ts` has a matching `*.controller.test.ts` / `*.service.test.ts` next to it (e.g. `league/league.service.test.ts`). Jest's `testRegex` (in `package.json`) is `.*\.test\.ts$` — unit tests use the `.test.ts` suffix, not `.spec.ts`. (`test/*.e2e-spec.ts` is a separate, unrelated jest config/suffix for e2e — leave that one alone.)
 
 - **Controller tests** mock the service (plain `{ methodName: jest.fn() }` object via `useValue`) and assert each controller method delegates to the right service method with the right args and returns its result — no business logic lives in controllers, so that's all there is to check.
-- **Service tests** mock `PrismaService` via `src/test/prisma-mock.ts`'s `createMockPrismaService()` — a `jest.fn()` stub per Prisma model method actually used across the services (`league`, `player`, `roster`, `rosterPlayer`, `playerStats`, `projection`). Its `$transaction` mock handles both call forms used in the codebase: an array of already-invoked promises (`lineup.service.ts`'s `swapSlots`), and a callback receiving the transaction client (`addDropPlayer`) — in both cases it just runs against the same mock. Reuse this factory rather than hand-rolling Prisma mocks per test file. `dec(n)` builds a Prisma-`Decimal`-like value (`{ toNumber: () => n }`) for stat fields.
+- **Service tests** mock `PrismaService` via `src/test/prisma-mock.ts`'s `createMockPrismaService()` — a `jest.fn()` stub per Prisma model method actually used across the services (`league`, `player`, `roster`, `rosterPlayer`, `playerStats`, `projection`, `playerWeatherSplit`). Its `$transaction` mock handles both call forms used in the codebase: an array of already-invoked promises (`lineup.service.ts`'s `swapSlots`), and a callback receiving the transaction client (`addDropPlayer`) — in both cases it just runs against the same mock. Reuse this factory rather than hand-rolling Prisma mocks per test file. `dec(n)` builds a Prisma-`Decimal`-like value (`{ toNumber: () => n }`) for stat fields.
 - Cover the success path plus every thrown `NotFoundException`/`BadRequestException` branch — services here are mostly validation chains (roster/league existence, slot capacity, position eligibility, duplicate assignments), so each branch is a real behavior worth pinning down, not incidental coverage.
 - `prisma.service.ts` (bare `PrismaClient` wrapper, no logic) intentionally has no test file.
 - Service tests that build the real `PositionStatsService` also add `createPassThroughCacheProvider()` from `src/test/cache-mock.ts` (a `CacheService` whose `wrap` just runs the loader), so each call still hits the Prisma mock. `position-stats.service.test.ts` uses the real `CacheService` + `InMemoryCacheStore` instead, since caching is what it tests.
@@ -134,3 +143,4 @@ Every `*.controller.ts` and `*.service.ts` has a matching `*.controller.test.ts`
 - `Projection` table has 0 rows in the live DB — no forward-projection pipeline exists yet. Realized `PlayerStats` (2024/2025) is the source of truth for anything that needs per-player numbers; see `src/trade/CLAUDE.md` for the precedent.
 - `PositionStatsService`'s two distributions are cached per position/season/scoring (TTL + manual flush) and shared across requests — they're typed `readonly`; never sort or mutate them in place, copy first. The flush only clears the instance that receives it, which is fine while Railway runs one backend instance; with more, the TTL is the backstop and that's the trigger to move to Redis.
 - `REGULAR_SEASON_WEEKS = 18` is redefined as a local constant per-module rather than imported — intentional, not an oversight.
+- Weather splits are batch-computed, never per request. `ingest-stats.yml` runs `pull_stats.py` → `pull_weather.py` → `scripts/computeWeatherSplits.ts`, which rebuilds `player_weather_splits` whole and flushes the `stats:` cache. `GET player-weather-splits` only reads stored rows and always returns the four conditions (hot, cold, normal, indoor) in that order, with `games: 0` rows for empty ones; 400 for a missing `playerId` or a DEF player, 404 for an unknown player. Games are matched to players on `player_stats.team` (the team that week), not `players.team`. `MIN_WEATHER_GAMES` (default 3) is read by the compute script only.

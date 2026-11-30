@@ -119,3 +119,36 @@ jobs:
           CACHE_FLUSH_URL: ${{ secrets.CACHE_FLUSH_URL }}
           CACHE_FLUSH_TOKEN: ${{ secrets.CACHE_FLUSH_TOKEN }}
         run: python pull_stats.py ${{ steps.gate.outputs.args }}
+
+      # Weather splits (documentation/weather-splits/weather-splits-prd.md):
+      # label this run's games, then rebuild player_weather_splits from all
+      # 2020+ games and flush the stats cache.
+      - name: Label game weather
+        if: steps.gate.outputs.run == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python pull_weather.py ${{ steps.gate.outputs.args }}
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        if: steps.gate.outputs.run == 'true'
+        working-directory: backend
+        run: npm ci && npx prisma generate
+
+      - name: Compute weather splits
+        if: steps.gate.outputs.run == 'true'
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # prisma.config.ts and schema.prisma both read DIRECT_URL; point it
+          # at the same direct connection.
+          DIRECT_URL: ${{ secrets.DATABASE_URL }}
+          CACHE_FLUSH_URL: ${{ secrets.CACHE_FLUSH_URL }}
+          CACHE_FLUSH_TOKEN: ${{ secrets.CACHE_FLUSH_TOKEN }}
+        run: npx --yes tsx@4.19.2 scripts/computeWeatherSplits.ts

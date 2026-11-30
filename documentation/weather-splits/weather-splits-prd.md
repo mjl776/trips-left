@@ -242,10 +242,13 @@ Following the existing pattern:
   external API). V2 adds an Open-Meteo call for rain, snow and gusts.
   Open-Meteo is free and needs no API key, so that is an HTTP call from the
   same script.
-- **Computing the splits.** Recommendation: a SQL or Python step after
-  `pull_weather.py` writes `player_weather_splits`. It runs after each
-  week's `pull_stats.py`, then flushes the stats cache the same way
-  `pull_stats.py` does.
+- **Computing the splits.** `backend/scripts/computeWeatherSplits.ts`
+  (TypeScript, run with `tsx` like `syncPlayers.ts`) writes
+  `player_weather_splits` after `pull_weather.py`. The math is a pure
+  function in `backend/src/weather/weather-splits.compute.ts`, so its rules
+  are covered by Jest tests. It runs after each week's `pull_stats.py`, then
+  flushes the stats cache the same way `pull_stats.py` does. Nothing is
+  computed per request: the API only reads the stored rows.
 - **`backend/src/weather/`** (new NestJS module, four-file pattern). It only
   reads, with routes like `GET player-weather-splits?playerId=`.
 - **Frontend:** a new section in the existing player profile,
@@ -414,7 +417,7 @@ Each step is its own reviewable PR, in this order:
 5. **Temperature fallback.** In `pull_weather.py`, fill blank schedule
    temps from the play-by-play `weather` text, with
    `temp_source = pbp_text`.
-6. **Splits step.** Compute baselines, averages, deltas and percentiles
+6. **Splits step** (`scripts/computeWeatherSplits.ts`). Compute baselines, averages, deltas and percentiles
    into `player_weather_splits` using `MIN_WEATHER_GAMES`, then flush the
    stats cache. It runs after each weekly `pull_stats.py`. Each run rebuilds
    the table from scratch, so running it twice gives the same result.
