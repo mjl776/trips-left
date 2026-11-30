@@ -19,7 +19,15 @@ Header: `WEATHER SPLITS · 2020–2026`
 
 ## Content
 
-One row per condition, in this order:
+**Shipped layout ("Extremes first"):** Hot and Cold side by side as two
+equal panels (name, temperature and games, percentile with a cyan bar, then
+yards and EPA with "vs baseline" deltas; one FG% stat for kickers). Below
+them, a baseline box with the Normal and Indoor rows (averages only), then
+the footnote "Baseline is Normal and Indoor combined. A higher percentile
+means he holds up better than other <position>s." ("kickers" for K). The
+panels stay side by side down to a 375px screen.
+
+The conditions, in this order:
 
 1. **Hot** (85°F or above at kickoff)
 2. **Cold** (32°F or below)
@@ -65,12 +73,24 @@ baseline comparison**, because they are the baseline.
 5. **Error:** an inline error card inside this section only. The rest of the
    card still works.
 6. **Team defense (DEF):** the section is hidden entirely.
+7. **No baseline games:** show the averages, but no deltas and no
+   percentile; the percentile slot reads "No baseline games to compare".
+8. **Kicker with games but no attempts in a condition:** the game count and
+   "No attempts", no percentile.
+9. **No splits at all for the player** (e.g. no games since 2020): one
+   neutral muted card, "No weather splits for this player yet."
+10. **Loading** uses static blocks with no shimmer, and the **error** card
+    has a "Try again" button that reloads only this section.
 
 ## Rules
 
 - Percentile bars and numbers stay **cyan, however low**. Magenta is reserved
   for the worst player and drop actions, never for low scores.
-- Negative changes use a minus sign, not a warning color.
+- Negative changes use a true minus sign (−), not a warning color; positive
+  values and deltas get a +. Values show one decimal.
+- The percentile shown is the change in EPA per game (FG% points for
+  kickers). Yards for RB, WR and TE are rushing + receiving; for QB,
+  passing + rushing.
 - Empty and under-the-minimum states are neutral and muted, never
   alert-styled.
 - Ranks and percentiles use the same numeral style as the existing ranks on
