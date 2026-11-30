@@ -97,8 +97,8 @@ describe("LineupInsightsPanel", () => {
 
         it("rings and tints each filled verdict card in its own color", () => {
             render(<LineupInsightsPanel insights={buildInsights()} season={2026} />);
-            // tag -> cardTop -> card
-            const cardOf = (tag: string) => screen.getByText(tag).parentElement?.parentElement?.className;
+            // tag -> cardTop -> trigger button -> card
+            const cardOf = (tag: string) => screen.getByText(tag).closest("button")?.parentElement?.className;
 
             expect(cardOf("BEST PLAYER")).toMatch(/highlightCard/);
             expect(cardOf("WORST PLAYER")).toMatch(/magentaCard/);
@@ -260,8 +260,9 @@ describe("LineupInsightsPanel", () => {
             expect(screen.getByText("DARK HORSE").className).toMatch(/cyan/);
             expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
             expect(screen.getByText("Loading…")).toBeInTheDocument();
-            // value + name + two detail lines per card, plus the dark horse bar track.
-            expect(container.querySelectorAll("[data-skeleton]")).toHaveLength(13);
+            // value + name per row (6), plus the open dark horse body on first load:
+            // two detail lines, the bar and the rank line (4).
+            expect(container.querySelectorAll("[data-skeleton]")).toHaveLength(10);
 
             expect(screen.queryByText("No players rostered yet.")).not.toBeInTheDocument();
             expect(container.querySelector('[class*="cardEmpty"]')).not.toBeInTheDocument();
@@ -298,6 +299,150 @@ describe("LineupInsightsPanel", () => {
             render(<LineupInsightsPanel insights={buildInsights()} season={2026} status="ready" />);
             expect(screen.getByText("Justin Jefferson")).toBeInTheDocument();
             expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+        });
+    });
+
+    describe("collapsible sections", () => {
+        const trigger = (tag: string) => screen.getByRole("button", { name: new RegExp(tag) });
+        const scoringButton = () => screen.getByRole("button", { name: /How points are scored/ });
+        const BEST_COPY = /Most fantasy points on your roster in 2026 under this league's scoring\./;
+        const WORST_COPY = /Lowest scorer on the roster/;
+        const DARK_COPY = /Season rushing EPA of 45\.6/;
+        const SCORING_COPY = /Points are realized 2026 totals/;
+
+        it("renders the best player sentence with a space between the year and 'under'", () => {
+            render(<LineupInsightsPanel insights={buildInsights()} season={2026} />);
+            expect(screen.getByText(BEST_COPY).textContent).toContain("2026 under");
+        });
+
+        it("keeps tag, value and name visible on every filled card while the detail collapses", () => {
+            render(<LineupInsightsPanel insights={buildInsights()} season={2026} />);
+            for (const text of ["BEST PLAYER", "289.4", "Justin Jefferson", "WORST PLAYER", "12.3", "Bench Warmer"]) {
+                expect(screen.getByText(text)).toBeVisible();
+            }
+            expect(screen.getByText(BEST_COPY)).not.toBeVisible();
+            expect(screen.getByText(WORST_COPY)).not.toBeVisible();
+        });
+
+        it("opens the dark horse by default when there is one", () => {
+            render(<LineupInsightsPanel insights={buildInsights()} season={2026} />);
+            expect(trigger("DARK HORSE")).toHaveAttribute("aria-expanded", "true");
+            expect(screen.getByText(DARK_COPY)).toBeVisible();
+            expect(screen.getByText(/RB RANK #4 OF 60/)).toBeVisible();
+            expect(trigger("BEST PLAYER")).toHaveAttribute("aria-expanded", "false");
+            expect(trigger("WORST PLAYER")).toHaveAttribute("aria-expanded", "false");
+        });
+
+        it("falls back to the best player when there is no dark horse", () => {
+            render(<LineupInsightsPanel insights={buildInsights({ darkHorse: null })} season={2026} />);
+            expect(trigger("BEST PLAYER")).toHaveAttribute("aria-expanded", "true");
+            expect(screen.getByText(BEST_COPY)).toBeVisible();
+        });
+
+        it("opens nothing when there is neither a dark horse nor a best player", () => {
+            render(
+                <LineupInsightsPanel insights={buildInsights({ darkHorse: null, bestPlayer: null })} season={2026} />
+            );
+            expect(trigger("WORST PLAYER")).toHaveAttribute("aria-expanded", "false");
+            expect(screen.getByText(WORST_COPY)).not.toBeVisible();
+            expect(scoringButton()).toHaveAttribute("aria-expanded", "false");
+        });
+
+        it("keeps at most one section open, counting the scoring disclosure", () => {
+            render(<LineupInsightsPanel insights={buildInsights()} season={2026} />);
+
+            fireEvent.click(trigger("WORST PLAYER"));
+            expect(trigger("WORST PLAYER")).toHaveAttribute("aria-expanded", "true");
+            expect(screen.getByText(WORST_COPY)).toBeVisible();
+            expect(trigger("DARK HORSE")).toHaveAttribute("aria-expanded", "false");
+            expect(screen.getByText(DARK_COPY)).not.toBeVisible();
+
+            fireEvent.click(scoringButton());
+            expect(scoringButton()).toHaveAttribute("aria-expanded", "true");
+            expect(screen.getByText(SCORING_COPY)).toBeVisible();
+            expect(trigger("WORST PLAYER")).toHaveAttribute("aria-expanded", "false");
+            expect(screen.getAllByRole("button", { expanded: true })).toHaveLength(1);
+        });
+
+        it("closes the open section when it is clicked again", () => {
+            render(<LineupInsightsPanel insights={buildInsights()} season={2026} />);
+            fireEvent.click(trigger("DARK HORSE"));
+            expect(trigger("DARK HORSE")).toHaveAttribute("aria-expanded", "false");
+            expect(screen.getByText(DARK_COPY)).not.toBeVisible();
+            expect(screen.queryAllByRole("button", { expanded: true })).toHaveLength(0);
+        });
+
+        it("wires each trigger to its body with aria-controls and shows a +/− sign", () => {
+            render(<LineupInsightsPanel insights={buildInsights()} season={2026} />);
+            for (const button of [trigger("BEST PLAYER"), trigger("DARK HORSE"), scoringButton()]) {
+                const body = document.getElementById(button.getAttribute("aria-controls")!);
+                expect(body).not.toBeNull();
+                const open = button.getAttribute("aria-expanded") === "true";
+                expect(body!.hidden).toBe(!open);
+                const sign = button.querySelector('[aria-hidden="true"]');
+                expect(sign?.textContent).toBe(open ? "−" : "+");
+            }
+        });
+
+        it("keeps the scoring disclosure closed by default and opens it on click", () => {
+            render(<LineupInsightsPanel insights={buildInsights()} season={2026} />);
+            expect(scoringButton()).toHaveAttribute("aria-expanded", "false");
+            expect(screen.getByText(SCORING_COPY)).not.toBeVisible();
+            fireEvent.click(scoringButton());
+            expect(screen.getByText(SCORING_COPY)).toBeVisible();
+        });
+
+        it.each(["loading", "error"] as const)("offers the scoring disclosure when %s", (status) => {
+            render(<LineupInsightsPanel insights={null} season={2026} status={status} />);
+            expect(scoringButton()).toHaveAttribute("aria-expanded", "false");
+            fireEvent.click(scoringButton());
+            expect(screen.getByText(SCORING_COPY)).toBeVisible();
+        });
+
+        it("gives empty verdicts no toggle", () => {
+            render(<LineupInsightsPanel insights={null} season={2026} />);
+            // Only the scoring disclosure is a button.
+            expect(screen.getAllByRole("button")).toEqual([scoringButton()]);
+            expect(screen.getByText("No players rostered yet.")).toBeVisible();
+        });
+
+        it("applies the default after loading -> ready", () => {
+            const { rerender } = render(<LineupInsightsPanel insights={null} season={2026} status="loading" />);
+            rerender(<LineupInsightsPanel insights={buildInsights({ darkHorse: null })} season={2026} status="ready" />);
+            expect(trigger("BEST PLAYER")).toHaveAttribute("aria-expanded", "true");
+            expect(screen.getByText(BEST_COPY)).toBeVisible();
+        });
+
+        it("keeps the user's choice through a reload, with placeholders under it", () => {
+            const insights = buildInsights();
+            const { container, rerender } = render(<LineupInsightsPanel insights={insights} season={2026} />);
+            fireEvent.click(trigger("BEST PLAYER"));
+
+            rerender(<LineupInsightsPanel insights={insights} season={2026} status="loading" />);
+            // 6 row skeletons + 2 best-player detail lines.
+            expect(container.querySelectorAll("[data-skeleton]")).toHaveLength(8);
+            const bestRow = screen.getByText("BEST PLAYER").closest('[class*="cards"] > div');
+            expect(bestRow?.querySelectorAll("[data-skeleton]")).toHaveLength(4);
+
+            rerender(<LineupInsightsPanel insights={insights} season={2026} status="ready" />);
+            expect(trigger("BEST PLAYER")).toHaveAttribute("aria-expanded", "true");
+            expect(trigger("DARK HORSE")).toHaveAttribute("aria-expanded", "false");
+        });
+
+        it("opens no placeholder body during a reload when the scoring disclosure is open", () => {
+            const insights = buildInsights();
+            const { container, rerender } = render(<LineupInsightsPanel insights={insights} season={2026} />);
+            fireEvent.click(scoringButton());
+            rerender(<LineupInsightsPanel insights={insights} season={2026} status="loading" />);
+            expect(container.querySelectorAll("[data-skeleton]")).toHaveLength(6);
+            expect(scoringButton()).toHaveAttribute("aria-expanded", "true");
+        });
+
+        it("opens nothing when the chosen verdict becomes null", () => {
+            const { rerender } = render(<LineupInsightsPanel insights={buildInsights()} season={2026} />);
+            fireEvent.click(trigger("WORST PLAYER"));
+            rerender(<LineupInsightsPanel insights={buildInsights({ worstPlayer: null })} season={2026} />);
+            expect(screen.queryAllByRole("button", { expanded: true })).toHaveLength(0);
         });
     });
 });

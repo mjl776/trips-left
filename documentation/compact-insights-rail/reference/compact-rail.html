@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Compact insights rail reference</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&family=Orbitron:wght@500&display=swap">
+<style>
+body{margin:0;padding:24px;background:#0b1d3a;color:#fff;font-family:'Space Grotesk',sans-serif}
+.panel{max-width:24rem;box-sizing:border-box;padding:1.125rem;border:1px solid rgba(0,229,255,.15);background:rgba(0,229,255,.04);border-radius:1.125rem;display:flex;flex-direction:column;gap:.5rem}
+.label,.tag{font-size:.6875rem;font-weight:600;letter-spacing:.14em}.label{color:rgba(255,255,255,.55);margin-bottom:.375rem}
+.card{border:1px solid rgba(var(--rgb),.35);background:rgba(var(--rgb),.08);border-radius:.9375rem;transition:border-color .15s ease}
+.card:has(button:hover){border-color:rgba(var(--rgb),.6)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+.card button{display:block;width:100%;padding:.8125rem 1rem}
+.top,.name{display:flex;justify-content:space-between}.top{color:var(--c)}
+.num{font-family:Orbitron,sans-serif;font-size:.9375rem}.name{margin-top:.375rem;font-size:1rem;font-weight:600}.sign{color:rgba(255,255,255,.55)}
+.body{padding:0 1rem .875rem;font-size:.8125rem;line-height:1.5;color:rgba(255,255,255,.62)}
+.bar{height:4px;margin-top:.875rem;border-radius:999px;background:rgba(255,255,255,.1)}.bar div{width:87%;height:4px;border-radius:999px;background:#00e5ff}
+.rank{margin-top:.5rem;font-size:.6875rem;color:#00e5ff}
+.how{padding:.5rem .25rem 0;color:#00e5ff;font-size:.75rem}
+button:focus-visible{outline:2px solid #00e5ff;outline-offset:2px}
+</style>
+<div class="panel"><div class="label">LINEUP INSIGHTS</div>
+<div class="card" style="--c:#f0c31c;--rgb:240,195,28"><button type="button" aria-expanded="false" aria-controls="best"><span class="top"><span class="tag">BEST PLAYER</span><span class="num">192.0</span></span><span class="name">Derrick Henry<span class="sign" aria-hidden="true">+</span></span></button><div class="body" id="best" hidden>Most fantasy points on your roster in 2026 under this league's scoring.</div></div>
+<div class="card" style="--c:#e84393;--rgb:232,67,147"><button type="button" aria-expanded="false" aria-controls="worst"><span class="top"><span class="tag">WORST PLAYER</span><span class="num">0.0</span></span><span class="name">Zach Sudfeld<span class="sign" aria-hidden="true">+</span></span></button><div class="body" id="worst" hidden>Lowest scorer on the roster. Kickers and defenses are excluded from this verdict — they aren't primary contributors to a team's ability to win games.</div></div>
+<div class="card" style="--c:#00e5ff;--rgb:0,229,255"><button type="button" aria-expanded="true" aria-controls="dark"><span class="top"><span class="tag">DARK HORSE</span><span class="num">45.1</span></span><span class="name">Matthew Stafford<span class="sign" aria-hidden="true">−</span></span></button><div class="body" id="dark">Season passing EPA of 45.1 clears the top-20% cutoff of 31.4 for QBs.<div class="bar"><div></div></div><div class="rank">QB RANK #10 OF 70 · 87TH PERCENTILE</div></div></div>
+<button type="button" class="how" aria-expanded="false" aria-controls="how">How points are scored <span class="sign" aria-hidden="true">+</span></button>
+<div class="body" id="how" hidden>Points are realized 2026 totals recomputed under this league's scoring settings, not a forward projection. Kickers and defenses are scored, but they have no advanced metrics, so they never get a stat rank or a dark-horse pick.</div>
+</div>
+<script>
+const bs=[...document.querySelectorAll('button')];
+bs.forEach(b=>b.onclick=()=>{const open=b.getAttribute('aria-expanded')!=='true';bs.forEach(o=>{const on=o===b&&open;o.setAttribute('aria-expanded',on);o.querySelector('.sign').textContent=on?'−':'+';document.getElementById(o.getAttribute('aria-controls')).hidden=!on})});
+</script></html>
