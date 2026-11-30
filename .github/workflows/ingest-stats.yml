@@ -139,7 +139,11 @@ jobs:
       - name: Install backend dependencies
         if: steps.gate.outputs.run == 'true'
         working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DATABASE_URL }}
         run: npm ci && npx prisma generate
+
 
       - name: Compute weather splits
         if: steps.gate.outputs.run == 'true'
