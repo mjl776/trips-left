@@ -167,9 +167,18 @@ def build_rows(seasons, week=None, inspect=False):
 
     # Map nflverse stat columns -> our columns; keep only ones present.
     present = {src: dst for src, dst in STAT_COLUMNS.items() if src in stats.columns}
-    select_cols = [id_col, "season", "week"] + list(present.keys())
+    select_cols = [id_col, "season", "week", "team"] + list(present.keys())
     stats = stats.select([c for c in select_cols if c in stats.columns])
     stats = stats.rename({id_col: "gsis_id", **present})
+
+    # The team the player was on *that week* (players.team is only the current
+    # team, so it misplaces anyone traded midseason). Stored so weekly rows can
+    # be joined to game_weather on season + week + team.
+    if "team" in stats.columns:
+        stats = stats.with_columns(pl.col("team").replace(TEAM_ID_FIXES))
+    else:
+        print("WARNING: nflverse player stats have no 'team' column; player_stats.team stays null.",
+              file=sys.stderr)
 
     # Join to crosswalk to attach sleeper_id (our Player PK / FK).
     crosswalk = load_id_crosswalk()
@@ -246,8 +255,8 @@ def build_def_rows(seasons, week=None, inspect=False):
 
     # DEF rows are keyed by team abbreviation in `players` (Sleeper's convention
     # for team defenses), so — unlike offense — no ID crosswalk join is needed.
-    team_stats = team_stats.rename({"team": "player_id"})
-    team_stats = team_stats.with_columns(pl.col("player_id").cast(pl.Utf8))
+    # player_stats.team is the same team code for a DEF row.
+    team_stats = team_stats.with_columns(pl.col("team").cast(pl.Utf8).alias("player_id"))
     return team_stats
 
 
