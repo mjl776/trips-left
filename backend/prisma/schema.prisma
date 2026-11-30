@@ -27,6 +27,7 @@ model Player {
   rosterPlayers RosterPlayer[]
   projections   Projection[]
   stats       PlayerStats[]
+  weatherSplits PlayerWeatherSplit[]
 
 
   @@index([position])
@@ -131,6 +132,11 @@ model PlayerStats {
   playerId String @map("player_id")
   season   Int    @db.SmallInt
   week     Int    @db.SmallInt
+  // The team the player played for that week (nflverse per-week `team`, with
+  // TEAM_ID_FIXES applied). Unlike players.team it follows midseason trades,
+  // so it is the column to join game_weather on. Null for rows ingested
+  // before this column existed.
+  team     String?
 
   // actual realized stat lines (same columns as Projection's stat lines)
   passYd  Decimal? @map("pass_yd")  @db.Decimal(6, 2)
@@ -182,5 +188,64 @@ model PlayerStats {
 
   @@id([playerId, season, week])
   @@index([season, week])
+  @@index([season, week, team])
   @@map("player_stats")
+}
+
+// One row per regular-season NFL game, written by ingestions/pull_weather.py.
+// See documentation/weather-splits/weather-splits-prd.md.
+model GameWeather {
+  gameId     String  @id @map("game_id") // nflverse game_id, e.g. 2023_17_ATL_CHI
+  season     Int     @db.SmallInt
+  week       Int     @db.SmallInt
+  homeTeam   String  @map("home_team")
+  awayTeam   String  @map("away_team")
+  roof       String? // nflverse: dome | closed | open | outdoors
+  temp       Int?    @db.SmallInt // °F near kickoff
+  wind       Int?    @db.SmallInt // mph near kickoff
+  condition  String // hot | cold | normal | indoor | unknown
+  tempSource String? @map("temp_source") // schedule | pbp_text; null when there is no temp
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([season, week])
+  @@map("game_weather")
+}
+
+// Derived per-player weather splits, rebuilt from scratch by
+// ingestions/compute_weather_splits.py. One row per player x condition x
+// season window. Yards/EPA columns are null for kickers; FG columns are null
+// for everyone else. FG% values are percentages (0-100) and their deltas are
+// percentage points. *_delta_pct columns are position percentiles (0-100) and
+// are only set for hot/cold rows with at least MIN_WEATHER_GAMES games.
+model PlayerWeatherSplit {
+  playerId   String @map("player_id")
+  condition  String // hot | cold | normal | indoor
+  seasonFrom Int    @map("season_from") @db.SmallInt
+  seasonTo   Int    @map("season_to") @db.SmallInt
+
+  games      Int      @db.SmallInt
+  avgYards   Decimal? @map("avg_yards")   @db.Decimal(6, 2)
+  avgEpa     Decimal? @map("avg_epa")     @db.Decimal(6, 3)
+  fgAttempts Int?     @map("fg_attempts") @db.SmallInt
+  fgPct      Decimal? @map("fg_pct")      @db.Decimal(5, 2)
+
+  baselineGames    Int      @map("baseline_games") @db.SmallInt
+  baselineAvgYards Decimal? @map("baseline_avg_yards") @db.Decimal(6, 2)
+  baselineAvgEpa   Decimal? @map("baseline_avg_epa")   @db.Decimal(6, 3)
+  baselineFgPct    Decimal? @map("baseline_fg_pct")    @db.Decimal(5, 2)
+
+  deltaYards Decimal? @map("delta_yards")  @db.Decimal(6, 2)
+  deltaEpa   Decimal? @map("delta_epa")    @db.Decimal(6, 3)
+  deltaFgPct Decimal? @map("delta_fg_pct") @db.Decimal(6, 2)
+
+  yardsDeltaPct Decimal? @map("yards_delta_pct")  @db.Decimal(5, 2)
+  epaDeltaPct   Decimal? @map("epa_delta_pct")    @db.Decimal(5, 2)
+  fgPctDeltaPct Decimal? @map("fg_pct_delta_pct") @db.Decimal(5, 2)
+
+  computedAt DateTime @map("computed_at") @db.Timestamptz
+
+  player Player @relation(fields: [playerId], references: [playerId], onDelete: Cascade)
+
+  @@unique([playerId, condition, seasonFrom, seasonTo])
+  @@map("player_weather_splits")
 }
