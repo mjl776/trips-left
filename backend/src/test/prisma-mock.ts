@@ -5,6 +5,7 @@ export interface MockPrismaService {
   rosterPlayer: { create: jest.Mock; delete: jest.Mock; update: jest.Mock };
   playerStats: { findMany: jest.Mock; groupBy: jest.Mock };
   projection: { findMany: jest.Mock };
+  playerWeatherSplit: { findMany: jest.Mock };
   $transaction: jest.Mock;
 }
 
@@ -36,6 +37,9 @@ export function createMockPrismaService(): MockPrismaService {
       groupBy: jest.fn(),
     },
     projection: {
+      findMany: jest.fn(),
+    },
+    playerWeatherSplit: {
       findMany: jest.fn(),
     },
     $transaction: jest.fn(),

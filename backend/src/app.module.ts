@@ -8,6 +8,7 @@ import { LineupModule } from './lineup/lineup.module';
 import { PlayerModule } from './player/player.module';
 import { ProjectionsModule } from './projections/projections.module';
 import { TradeModule } from './trade/trade.module';
+import { WeatherModule } from './weather/weather.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { TradeModule } from './trade/trade.module';
     PlayerModule,
     ProjectionsModule,
     TradeModule,
+    WeatherModule,
   ],
   controllers: [AppController],
   providers: [AppService],
