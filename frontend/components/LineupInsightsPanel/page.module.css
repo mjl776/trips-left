@@ -4,13 +4,20 @@
   max-width: 24rem;
   position: sticky;
   top: 6rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
+}
+
+/* Sticky only when the whole rail fits beside the roster. Below 43rem of
+   viewport height it would be cut off; below 58.875rem of width it has
+   wrapped under .main (34rem + 20rem flex bases + 1.375rem gap = 55.375rem,
+   plus 2 x 28px page padding). Never fix this with overflow or max-height. */
+@media (max-height: 43rem), (max-width: 58.875rem) {
+  .sidebar {
+    position: static;
+  }
 }
 
 .panel {
-  padding: 1.625rem;
+  padding: 1.125rem;
   border-radius: 1.125rem;
   border: 1px solid color-mix(in srgb, var(--foreground) 15%, transparent);
   background: color-mix(in srgb, var(--foreground) 4%, transparent);
@@ -26,15 +33,34 @@
 .cards {
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
-  margin-top: 1.25rem;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
 }
 
 .card {
-  padding: 1.125rem;
   border-radius: 0.9375rem;
   border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
   background: color-mix(in srgb, var(--foreground) 3%, transparent);
+  transition: border-color 0.15s ease;
+}
+
+/* Header of a filled card: a real button covering tag, value and name. */
+.trigger {
+  display: block;
+  width: 100%;
+  padding: 0.8125rem 1rem;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Same box as .trigger for empty and loading cards, which have no toggle. */
+.cardHead {
+  padding: 0.8125rem 1rem;
 }
 
 .cardTop {
@@ -42,6 +68,24 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.nameRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.375rem;
+}
+
+.cardBody {
+  padding: 0 1rem 0.875rem;
+}
+
+/* `hidden` must win over any display rule on these bodies. */
+.cardBody[hidden],
+.howBody[hidden] {
+  display: none;
 }
 
 .cardTag {
@@ -53,6 +97,13 @@
 .cardValue {
   font-family: var(--font-orbitan);
   font-size: 0.9375rem;
+}
+
+.sign {
+  flex-shrink: 0;
+  font-size: 1rem;
+  line-height: 1;
+  color: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
 }
 
 .cyan {
@@ -67,11 +118,15 @@
   color: var(--highlight);
 }
 
-/* A filled verdict card takes its verdict color as a 35% ring and 8% tint.
-   Empty verdicts keep the neutral .card. */
+/* A filled verdict card takes its verdict color as a 35% ring and 8% tint,
+   and 60% on trigger hover. Empty verdicts keep the neutral .card. */
 .highlightCard {
   border-color: color-mix(in srgb, var(--highlight) 35%, transparent);
   background: color-mix(in srgb, var(--highlight) 8%, transparent);
+}
+
+.highlightCard:has(.trigger:hover) {
+  border-color: color-mix(in srgb, var(--highlight) 60%, transparent);
 }
 
 .cyanCard {
@@ -79,13 +134,21 @@
   background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
+.cyanCard:has(.trigger:hover) {
+  border-color: color-mix(in srgb, var(--foreground) 60%, transparent);
+}
+
 .magentaCard {
   border-color: color-mix(in srgb, var(--tertiary-color) 35%, transparent);
   background: color-mix(in srgb, var(--tertiary-color) 8%, transparent);
 }
 
+.magentaCard:has(.trigger:hover) {
+  border-color: color-mix(in srgb, var(--tertiary-color) 60%, transparent);
+}
+
 .cardName {
-  margin-top: 0.625rem;
+  min-width: 0;
   font-size: 1.0625rem;
   font-weight: var(--medium-bold);
   letter-spacing: -0.015em;
@@ -93,14 +156,12 @@
 }
 
 .cardDetail {
-  margin-top: 0.4375rem;
   font-size: 0.8125rem;
   line-height: 1.5;
   color: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
 }
 
 .cardEmpty {
-  margin-top: 0.625rem;
   font-size: 0.8125rem;
   line-height: 1.5;
   color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
@@ -128,11 +189,26 @@
   color: var(--foreground);
 }
 
-.footnote {
-  padding: 1.125rem 1.25rem;
-  border-radius: 1rem;
-  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
-  background: color-mix(in srgb, var(--foreground) 2%, transparent);
+/* "How points are scored" disclosure, inside the panel under the cards. */
+.how {
+  margin-top: 0.5rem;
+}
+
+.howTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.howBody {
+  padding: 0.5rem 0.25rem 0;
   font-size: 0.75rem;
   line-height: 1.6;
   color: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
@@ -147,19 +223,21 @@
   white-space: nowrap;
 }
 
-.skeletonBody {
+/* Each placeholder line occupies one 0.8125rem/1.5 line of detail copy:
+   0.75rem bar + 0.46875rem gap = 1.21875rem. */
+.skeletonLines {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-}
-
-.skeletonDetail {
-  margin-top: 0.25rem;
+  gap: 0.46875rem;
+  padding: 0.234375rem 0;
 }
 
 .skeletonBar {
-  margin-top: 0.375rem;
+  margin-top: 0.875rem;
+}
+
+.skeletonRank {
+  margin-top: 0.5rem;
 }
 
 /* Neutral muted card — an error here is not a "weak spot", so never magenta. */
@@ -168,7 +246,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0.875rem;
-  margin-top: 1.25rem;
+  margin-top: 0.875rem;
   padding: 1.25rem;
   border-radius: 0.9375rem;
   border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
