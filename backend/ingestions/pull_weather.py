@@ -24,10 +24,14 @@ extreme-wind condition doesn't need a re-pull.
 Only completed games are written (weather isn't known before kickoff), and
 only the regular season (game_type = REG), since fantasy is played only then.
 
-Run compute_weather_splits.py afterwards to rebuild player_weather_splits.
+Team codes go through pull_stats.TEAM_ID_FIXES, so a relocated franchise's
+old games are stored under its current code (2015 OAK -> LV) and match
+player_stats.team.
+
+Run scripts/computeWeatherSplits.ts afterwards to rebuild player_weather_splits.
 
 Usage:
-    python pull_weather.py --seasons 2020 2021 2022 2023 2024 2025
+    python pull_weather.py --seasons $(seq 2005 2025)   # full backfill (WEATHER_SEASON_FROM onward)
     python pull_weather.py --seasons 2025 --week 5      # single week refresh
     python pull_weather.py --seasons 2025 --dry-run     # don't write, just report
 

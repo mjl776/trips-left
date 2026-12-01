@@ -5,7 +5,6 @@ import {
   BASELINE_CONDITIONS,
   RANKED_CONDITIONS,
   WEATHER_CONDITIONS,
-  WEATHER_SEASON_FROM,
   WeatherCondition,
   WeatherPosition,
 } from './weather.models';
@@ -121,8 +120,11 @@ export function computeWeatherSplits(
   if (games.length === 0) return [];
   const seasonTo = Math.max(...games.map((g) => g.season));
 
+  // seasonFrom is per player (their first matched season, i.e. their career
+  // window); seasonTo is the latest season ingested, shared by everyone.
   type PlayerTotals = {
     position: WeatherPosition;
+    firstSeason: number;
     baseline: Totals;
     byCondition: Map<WeatherCondition, Totals>;
   };
@@ -132,11 +134,13 @@ export function computeWeatherSplits(
     if (!player) {
       player = {
         position: g.position,
+        firstSeason: g.season,
         baseline: emptyTotals(),
         byCondition: new Map(WEATHER_CONDITIONS.map((c) => [c, emptyTotals()])),
       };
       players.set(g.playerId, player);
     }
+    player.firstSeason = Math.min(player.firstSeason, g.season);
     add(player.byCondition.get(g.condition)!, g);
     if (BASELINE_CONDITIONS.includes(g.condition)) add(player.baseline, g);
   }
@@ -159,7 +163,7 @@ export function computeWeatherSplits(
       rows.push({
         playerId,
         condition,
-        seasonFrom: WEATHER_SEASON_FROM,
+        seasonFrom: player.firstSeason,
         seasonTo,
         games: t.games,
         avgYards,

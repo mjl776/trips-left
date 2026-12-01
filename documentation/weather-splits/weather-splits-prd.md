@@ -68,13 +68,24 @@ What follows from this:
   *current* team, so joining on it puts a player traded midseason into the
   wrong game's weather. nflverse `load_player_stats` does return each week's
   `team`. The ingestion needs to store it (see *Data model*).
-- **Season window: 2020 to the latest season ingested (decided, Q3).** All
-  seasons in the window are pooled into one split per player and condition.
-  `player_stats` covered only 2024–2025 when the trade simulator PRD was
-  written, so 2020–2023 need backfilling with a database script (to be
-  written separately, likely a wrapper around
-  `pull_stats.py --seasons 2020 2021 2022 2023`).
-- **What 2020–2025 gives you** (regular season, checked against nflverse):
+- **Season window: each player's career (decided, Q3, revised).** Splits
+  pool every regular-season game from the player's first matched season to
+  the latest season ingested, one split per player and condition. Seasons
+  are pulled from `WEATHER_SEASON_FROM = 2005`, which covers every active
+  offensive player (the earliest debut is 2005). `season_from` is per
+  player; `season_to` is the latest season, shared. This replaced a fixed
+  2020 start, which cut off most of a long career (e.g. a QB who debuted in
+  2009 lost 149 games).
+- **Relocated franchises.** nflverse schedules use the code a team had that
+  season (`OAK` through 2019, `SD` through 2016, `STL` through 2015), but
+  player and team stats always use the current code (`LV`, `LAC`, `LA`).
+  `TEAM_ID_FIXES` maps the old codes to the current Sleeper codes
+  (`OAK→LV`, `SD→LAC`, `STL→LAR`, plus `LA→LAR`) at ingest, so old games
+  are stored under the current code. Checked against nflverse: with the
+  fix, all 86,525 QB/RB/WR/TE/K player-weeks in 2005–2019 match a game;
+  without it, 6,897 don't.
+- **What 2020–2025 gives you** (the figures below predate the 2005
+  backfill) (regular season, checked against nflverse):
 
   | Condition | Games |
   |---|---|
@@ -271,9 +282,11 @@ Weather splits get their own section in
 `frontend/components/IndividualPlayerCardOverlay/`, below **ADVANCED METRIC
 RANKS**. No new page or route.
 
-- **Header:** `WEATHER SPLITS · 2020–<latest season>`. The card's `season`
-  prop drives the rest of the card, but splits always cover the whole
-  pooled window, so the header says so.
+- **Header:** `WEATHER SPLITS · <seasonFrom>–<seasonTo>` from the response,
+  i.e. the player's own career window. The card's `season` prop drives the
+  rest of the card, but splits always cover the whole window, so the header
+  says so. Loading, error and no-splits states show `WEATHER SPLITS` with no
+  years rather than guessing the window.
 - **Layout (shipped: "Extremes first", layout B):** Hot and Cold panels side
   by side (percentile, yards and EPA with deltas; FG% for K), then a
   Normal + Indoor baseline box with averages only. See the design brief.
@@ -384,8 +397,11 @@ Notes for V2:
 2. ~~**What the percentile measures**~~ **Decided:** the change from each
    player's own baseline (Normal + Indoor games), as an absolute delta,
    ranked within position for Hot and Cold. See *Percentiles*.
-3. ~~**Season window**~~ **Decided:** 2020 to the latest ingested season,
-   pooled. The backfill script for 2020–2023 will be written separately.
+3. ~~**Season window**~~ **Decided (revised 2026-11-30):** each player's
+   career, pooled, from their first season (2005 at the earliest) to the
+   latest ingested season. Originally 2020 onward. Backfilled once with
+   `pull_stats.py` and `pull_weather.py` for 2005–2019. Every season counts
+   equally; weighting recent seasons is a possible follow-up.
 4. ~~**QB yards**~~ **Decided:** passing + rushing yards in the MVP
    (changed from passing only, see Q9).
 5. ~~**Kickers**~~ **Decided:** FG% only. Extra points are not included
