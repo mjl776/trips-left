@@ -11,7 +11,6 @@ function renderSection(props: Partial<Parameters<typeof WeatherSplitsSection>[0]
             position="RB"
             status="ready"
             data={rbSplits}
-            fallbackSeasonTo={2026}
             onRetry={onRetry}
             {...props}
         />,
@@ -28,9 +27,14 @@ describe("WeatherSplitsSection", () => {
         expect(container).toBeEmptyDOMElement();
     });
 
-    it("labels the section with the pooled season window", () => {
+    it("labels the section with the player's own season window", () => {
         renderSection();
         expect(screen.getByRole("region", { name: "WEATHER SPLITS · 2020–2026" })).toBeInTheDocument();
+    });
+
+    it("uses the window from the response, so a long career shows its first season", () => {
+        renderSection({ position: "QB", data: { ...qbSplits, seasonFrom: 2009, seasonTo: 2026 } });
+        expect(screen.getByRole("region", { name: "WEATHER SPLITS · 2009–2026" })).toBeInTheDocument();
     });
 
     describe("full data", () => {
@@ -181,17 +185,13 @@ describe("WeatherSplitsSection", () => {
     it("shows a static skeleton with a status label while loading", () => {
         const { container } = renderSection({ status: "loading", data: null });
         expect(screen.getByRole("status", { name: "Loading weather splits" })).toBeInTheDocument();
-        expect(screen.getByRole("region", { name: "WEATHER SPLITS · 2020–2026" })).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "WEATHER SPLITS" })).toBeInTheDocument();
         expect(container.querySelector("[data-condition]")).toBeNull();
-    });
-
-    it("uses the fallback end year until data arrives", () => {
-        renderSection({ status: "loading", data: null, fallbackSeasonTo: 2025 });
-        expect(screen.getByRole("region", { name: "WEATHER SPLITS · 2020–2025" })).toBeInTheDocument();
     });
 
     it("shows a neutral error card whose Try again button retries", () => {
         const { onRetry } = renderSection({ status: "error", data: null });
+        expect(screen.getByRole("region", { name: "WEATHER SPLITS" })).toBeInTheDocument();
         expect(screen.getByText("Couldn't load weather splits.")).toBeInTheDocument();
         expect(screen.getByText("The rest of this player's card is unaffected.")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -202,6 +202,6 @@ describe("WeatherSplitsSection", () => {
         const { container } = renderSection({ position: "WR", data: noSplits });
         expect(screen.getByText("No weather splits for this player yet.")).toBeInTheDocument();
         expect(container.querySelector("[data-condition]")).toBeNull();
-        expect(screen.getByRole("region", { name: "WEATHER SPLITS · 2020–2026" })).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "WEATHER SPLITS" })).toBeInTheDocument();
     });
 });

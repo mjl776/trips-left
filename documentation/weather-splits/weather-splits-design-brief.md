@@ -7,15 +7,20 @@ card. This brief adds one section to that card; don't restyle anything else.
 
 When a user clicks a player in their lineup, the player profile card opens.
 Add a **Weather Splits** section that shows how the player performs in
-extreme heat and cold compared with their usual games. The data covers all
-regular-season games from 2020 onward.
+extreme heat and cold compared with their usual games. The data covers the
+player's whole career: every regular-season game from their first season
+(2005 at the earliest) to the latest season.
 
 ## Placement
 
 A new section below **ADVANCED METRIC RANKS**, using the same section header
 style.
 
-Header: `WEATHER SPLITS · 2020–2026`
+Header: `WEATHER SPLITS · <first season>–<latest season>`, different for
+each player. Illustrative: a veteran QB who debuted in 2009 reads
+`WEATHER SPLITS · 2009–2026`; a 2025 rookie reads `WEATHER SPLITS · 2025–2026`.
+While loading, on error, and when the player has no splits, the years aren't
+known yet, so the header reads just `WEATHER SPLITS` (no dot, no years).
 
 ## Content
 
@@ -77,8 +82,9 @@ baseline comparison**, because they are the baseline.
    percentile; the percentile slot reads "No baseline games to compare".
 8. **Kicker with games but no attempts in a condition:** the game count and
    "No attempts", no percentile.
-9. **No splits at all for the player** (e.g. no games since 2020): one
-   neutral muted card, "No weather splits for this player yet."
+9. **No splits at all for the player** (e.g. no regular-season games yet):
+   one neutral muted card, "No weather splits for this player yet." Header
+   without years.
 10. **Loading** uses static blocks with no shimmer, and the **error** card
     has a "Try again" button that reloads only this section.
 

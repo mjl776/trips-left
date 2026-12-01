@@ -1,7 +1,6 @@
 import { FC, ReactNode, useId } from "react";
 import styles from "./page.module.css";
 import type { PlayerWeatherSplits, WeatherCondition, WeatherSplit } from "@/types/PlayerTypes";
-import { WEATHER_SEASON_FROM } from "@/constants";
 import { formatOrdinal } from "@/lib/formatOrdinal";
 import { hasWeatherSplits } from "@/lib/weatherSplits";
 import {
@@ -24,8 +23,6 @@ type WeatherSplitsSectionProps = {
     position: string;
     status: WeatherSplitsStatus;
     data: PlayerWeatherSplits | null;
-    // Shown as the window's end year until the response says otherwise.
-    fallbackSeasonTo: number;
     onRetry: () => void;
 };
 
@@ -33,17 +30,19 @@ type WeatherSplitsSectionProps = {
 // first"): Hot and Cold panels side by side, then a Normal + Indoor baseline
 // box. Presentational only; the overlay owns the fetch. See
 // documentation/weather-splits/.
-const WeatherSplitsSection: FC<WeatherSplitsSectionProps> = ({ position, status, data, fallbackSeasonTo, onRetry }) => {
+const WeatherSplitsSection: FC<WeatherSplitsSectionProps> = ({ position, status, data, onRetry }) => {
     const headingId = useId();
     if (!hasWeatherSplits(position)) return null;
 
-    const seasonFrom = data?.seasonFrom ?? WEATHER_SEASON_FROM;
-    const seasonTo = data?.seasonTo ?? fallbackSeasonTo;
+    // The window is per player (their first season to the latest), so the
+    // years only show once the response has them; loading, error and
+    // no-splits states show the bare title rather than a guess.
+    const hasWindow = data?.seasonFrom != null && data.seasonTo != null;
 
     return (
         <section className={styles.section} aria-labelledby={headingId}>
             <h3 id={headingId} className={styles.sectionHeader}>
-                WEATHER SPLITS · {seasonFrom}–{seasonTo}
+                {hasWindow ? `WEATHER SPLITS · ${data.seasonFrom}–${data.seasonTo}` : "WEATHER SPLITS"}
             </h3>
             {status === "loading" && <LoadingState />}
             {status === "error" && <ErrorState onRetry={onRetry} />}

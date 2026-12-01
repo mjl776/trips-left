@@ -195,7 +195,6 @@ const IndividualPlayerCardOverlay: FC<IndividualPlayerCardOverlayProps> = ({ pla
                         position={playerStats.position}
                         status={weatherStatus}
                         data={weatherSplits}
-                        fallbackSeasonTo={season}
                         onRetry={retryWeatherSplits}
                     />
                 </>}

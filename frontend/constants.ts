@@ -35,5 +35,5 @@ export const POSITION_RANKABLE_STATS: Record<string, string[]> = {
 export const WEATHER_CONDITIONS = ["hot", "cold", "normal", "indoor"] as const;
 export const RANKED_WEATHER_CONDITIONS: readonly string[] = ["hot", "cold"];
 export const WEATHER_POSITIONS: readonly string[] = ["QB", "RB", "WR", "TE", "K"];
-// Mirrors WEATHER_SEASON_FROM: first season in the pooled splits window.
-export const WEATHER_SEASON_FROM = 2020;
+// No WEATHER_SEASON_FROM mirror: each player's window comes back on the
+// response (seasonFrom = their first season), so the UI never guesses it.
