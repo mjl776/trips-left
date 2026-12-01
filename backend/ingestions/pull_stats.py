@@ -107,9 +107,15 @@ DEF_STAT_COLUMNS = {
     "def_safeties": "def_safety",
 }
 
-# nflverse team codes that differ from Sleeper's (our `players.team` / DEF
-# player_id convention). Confirmed by inspecting both sources directly.
-TEAM_ID_FIXES = {"LA": "LAR"}
+# nflverse team codes -> Sleeper's (our `players.team` / DEF player_id
+# convention). Confirmed by inspecting both sources directly.
+#   LA -> LAR   nflverse's Rams code in every source.
+#   OAK/SD/STL  relocated franchises. nflverse schedules keep the code from
+#               that season (OAK through 2019, SD through 2016, STL through
+#               2015) but player stats always use the current franchise code,
+#               so old games are stored under the current code. Without this,
+#               those teams' pre-move games never match on season+week+team.
+TEAM_ID_FIXES = {"LA": "LAR", "OAK": "LV", "SD": "LAC", "STL": "LAR"}
 
 
 def get_engine():
@@ -219,6 +225,9 @@ def build_def_rows(seasons, week=None, inspect=False):
     keep = ["team", "season", "week"] + list(present.keys()) + td_cols
     team_stats = team_stats.select([c for c in keep if c in team_stats.columns])
     team_stats = team_stats.rename(present)
+    # Normalize before the points-allowed join below; schedules use the
+    # season's own code (OAK/SD/STL), team stats may not.
+    team_stats = team_stats.with_columns(pl.col("team").replace(TEAM_ID_FIXES))
 
     # Defensive/return TDs (INT, fumble, blocked-kick, kick/punt return) all
     # score under Sleeper's single "def_td" bucket, so combine them here.
@@ -250,8 +259,8 @@ def build_def_rows(seasons, week=None, inspect=False):
         ]
     )
 
+    points_allowed = points_allowed.with_columns(pl.col("team").replace(TEAM_ID_FIXES))
     team_stats = team_stats.join(points_allowed, on=["team", "season", "week"], how="left")
-    team_stats = team_stats.with_columns(pl.col("team").replace(TEAM_ID_FIXES))
 
     # DEF rows are keyed by team abbreviation in `players` (Sleeper's convention
     # for team defenses), so — unlike offense — no ID crosswalk join is needed.

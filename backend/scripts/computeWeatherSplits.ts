@@ -85,7 +85,7 @@ async function loadPlayerGames(): Promise<PlayerWeatherGame[]> {
   `;
 }
 
-// 2020+ regular-season rows that can't be placed in a game: no team yet (not
+// Regular-season rows from WEATHER_SEASON_FROM on that can't be placed in a game: no team yet (not
 // backfilled), or no game_weather row for their team that week.
 async function reportUnmatched() {
   const [counts] = await prisma.$queryRaw<{ noTeam: number; noGame: number }[]>`
@@ -151,7 +151,8 @@ async function main() {
   }
 
   console.log(
-    `Window ${WEATHER_SEASON_FROM}-${splits[0].seasonTo}, MIN_WEATHER_GAMES=${minGames}, ` +
+    `Seasons ${WEATHER_SEASON_FROM}-${splits[0].seasonTo} (each player's window starts at their first season), ` +
+      `MIN_WEATHER_GAMES=${minGames}, ` +
       `${games.length} player-games -> ${splits.length} split rows.`,
   );
   for (const condition of RANKED_CONDITIONS) {

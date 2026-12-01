@@ -17,7 +17,11 @@ export const RANKED_CONDITIONS: readonly WeatherCondition[] = ['hot', 'cold'];
 export const WEATHER_POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K'] as const;
 export type WeatherPosition = (typeof WEATHER_POSITIONS)[number];
 
-export const WEATHER_SEASON_FROM = 2020;
+// Earliest season pulled into the splits. Each player's own window starts at
+// their first season with a matched game on or after this, so a long career
+// is pooled back to its start. Every active offensive player debuted in 2005
+// or later.
+export const WEATHER_SEASON_FROM = 2005;
 export const DEFAULT_MIN_WEATHER_GAMES = 3;
 
 export type PlayerWeatherSplitsQuery = {

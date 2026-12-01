@@ -414,11 +414,36 @@ describe('computeWeatherSplits', () => {
       AT,
     );
     expect(find(rows, 'wr', 'normal')).toMatchObject({
-      seasonFrom: 2020,
+      seasonFrom: 2021,
       seasonTo: 2025,
       computedAt: AT,
       avgYards: 10.67,
       avgEpa: 0.167,
     });
+  });
+
+  it("starts each player's window at their own first season, on every condition row", () => {
+    const rows = computeWeatherSplits(
+      [
+        // Out of season order, so the first season isn't just the first row.
+        game('vet', 'QB', 'normal', { season: 2015 }),
+        game('vet', 'QB', 'cold', { season: 2009 }),
+        game('vet', 'QB', 'indoor', { season: 2026 }),
+        game('rookie', 'QB', 'normal', { season: 2025 }),
+      ],
+      3,
+      AT,
+    );
+    for (const condition of ['hot', 'cold', 'normal', 'indoor'] as const) {
+      expect(find(rows, 'vet', condition)).toMatchObject({
+        seasonFrom: 2009,
+        seasonTo: 2026,
+      });
+      // seasonTo is the latest season ingested, shared by everyone.
+      expect(find(rows, 'rookie', condition)).toMatchObject({
+        seasonFrom: 2025,
+        seasonTo: 2026,
+      });
+    }
   });
 });
