@@ -29,7 +29,7 @@ describe("Homepage", () => {
         expect(screen.getByText("Who is actually carrying you")).toBeInTheDocument();
 
         expect(screen.getByText("WORST PLAYER")).toBeInTheDocument();
-        expect(screen.getByText("The starter to cut loose")).toBeInTheDocument();
+        expect(screen.getByText("The starter to bench")).toBeInTheDocument();
 
         expect(screen.getByText("DARK HORSE")).toBeInTheDocument();
         expect(screen.getByText("Top-20% metrics, quiet box score")).toBeInTheDocument();
