@@ -130,7 +130,7 @@ CTAs: primary **Create a lineup** → `/lineup-management/create`; secondary **M
 | Tag | Title | Body |
 |---|---|---|
 | BEST PLAYER | Who is actually carrying you | Every rostered player scored against your league's own scoring settings — not a generic average. |
-| WORST PLAYER | The starter to cut loose | Kickers and defenses are held out, so the verdict lands on a player you can actually replace. |
+| WORST PLAYER | The starter to bench | Kickers and defenses are held out, so the verdict lands on a player you can actually replace. |
 | DARK HORSE | Top-20% metrics, quiet box score | A rostered player whose season EPA already clears the top-20% cutoff at his position. |
 
 ### 7.2 My lineups (`/lineup-management`)

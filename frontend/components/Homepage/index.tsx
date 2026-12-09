@@ -20,7 +20,7 @@ const HOME_CARDS: { tag: string; tone: CardTone; title: string; body: string }[]
   {
     tag: "WORST PLAYER",
     tone: "magenta",
-    title: "The starter to cut loose",
+    title: "The starter to bench",
     body: "Kickers and defenses are held out, so the verdict lands on a player you can actually replace.",
   },
   {
