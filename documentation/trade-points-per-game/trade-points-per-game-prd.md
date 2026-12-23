@@ -38,7 +38,8 @@ explanation. PPG is the missing number that links them.
   it's based on.
 - Use PPG in the trade verdict so ROI and the simulation measure the same
   thing.
-- Protect against tiny samples (a 2-game player averaging 25 PPG).
+- Protect against tiny samples (a 2-game player averaging 25 PPG), in the
+  ROI card and in the Monte Carlo section.
 
 ## Non-goals
 
@@ -145,7 +146,14 @@ All in `frontend/components/TradeSimulator/index.tsx`. See
    - Both null → the existing `—` state.
 3. A divergence note when `sign(ppgRoi) !== sign(roi)`, worded from the
    games-played difference.
-4. Formatting helpers (`fmtSigned`, the ROI and divergence copy builders)
+4. A small-sample note on the Monte Carlo card when either side has
+   `weeksPlayed < MIN_PPG_GAMES`. The simulation still runs and renders as
+   today. It resamples from that player's few games, so the win
+   probability looks more certain than it is, and the note says so. It
+   names the player and the games count. With 0 games it says that player
+   is simulated as scoring 0. Frontend only: it reads `weeksPlayed`, which
+   the response already has. The simulation service is unchanged.
+5. Formatting helpers (`fmtSigned`, the ROI, divergence and small-sample copy builders)
    can move to `frontend/lib/tradeFormat.ts` so they can be unit tested in
    `frontend/tests/`.
 
@@ -159,8 +167,8 @@ Default: mirror the constant.
 | Case | `pointsPerGame` | `ppgRoi` | UI |
 |---|---|---|---|
 | Both ≥ 4 GP | number | number | Full state |
-| One side 1–3 GP | number (flagged) | null | PPG shown with "small sample", ROI card falls back to total |
-| One side 0 GP | null | null | `—` plus the existing "not enough data" slot note |
+| One side 1–3 GP | number (flagged) | null | PPG shown with "small sample", ROI card falls back to total, Monte Carlo card shows the small-sample note |
+| One side 0 GP | null | null | `—` plus the existing "not enough data" slot note, Monte Carlo card shows the 0-games note |
 | `ppgOut <= 0` with ≥ 4 GP (e.g. DEF in some scoring) | 0 or negative | null | `—` with the same note pattern as today's zero-value ROI |
 | K / DEF | number | number | PPG works for every position, unlike efficiency |
 
@@ -181,8 +189,8 @@ PR.
 3. **Frontend data layer:** `types/TradeTypes.ts`, `MIN_PPG_GAMES` in
    `constants.ts`, plus `lib/tradeFormat.ts` and its tests if the helpers are
    extracted.
-4. **Frontend UI:** the PTS / GAME row, the ROI card hierarchy, and the
-   divergence note. Add a component test in `components/TradeSimulator/`
+4. **Frontend UI:** the PTS / GAME row, the ROI card hierarchy, the
+   divergence note and the Monte Carlo small-sample note. Add a component test in `components/TradeSimulator/`
    (none exists yet).
 5. **End-to-end check** (below).
 
@@ -203,7 +211,8 @@ current frontend keeps working against it.
   `simulation.expectedDelta` have the same sign in the usual case.
 - **Frontend:** `npm run lint` and `npm run test:run`. A component test
   covers the full, small-sample, zero-games, divergence and
-  simulation-unavailable states. Walk through the golden path and an injured
+  simulation-unavailable states. Check that the Monte Carlo small-sample note
+  shows in the small-sample and zero-games states and not in the full state. Walk through the golden path and an injured
   star in the browser.
 
 ## Open questions

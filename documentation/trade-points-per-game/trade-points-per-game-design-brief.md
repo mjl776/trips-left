@@ -23,6 +23,10 @@ trade-off.
 3. **Divergence note** (ROI card, under the existing note, only when per-game
    and season-total ROI point in opposite directions): one line, for example
    *"Player B scores more per game but played 8 fewer games."*
+4. **Small-sample note** (Trade Expectation · Monte Carlo card, under the
+   percentile tiles, only when either player has fewer than 4 games): one
+   muted line. The expected swing, win probability and percentiles still
+   show as they do today.
 
 ## Content
 
@@ -34,6 +38,8 @@ trade-off.
 | ROI note | "Per game, trading Player A for Player B returns +26.7% on the value given up, based on 2026 production." |
 | Divergence note | "Player B scores more per game but played 8 fewer games." |
 | Small-sample tag (in the PPG cell) | `3 GP · small sample` |
+| Monte Carlo small-sample note | "Based on only 3 games for Player B, so treat this as a rough estimate." |
+| Monte Carlo 0-games note | "Player B has no games this season and is simulated as scoring 0." |
 
 ## States to design
 
@@ -48,11 +54,13 @@ trade-off.
      muted sub-label. No winner highlight on the row. The ROI card falls back
      to the season-total ROI as the headline, labeled `RETURN ON VALUE GIVEN UP`
      as today, with the note "Per-game ROI needs at least 4 games on both
-     sides."
+     sides." The Monte Carlo card shows the small-sample note.
    - One player has 0 games: PPG cell shows `—`. The existing "not enough
-     data" note on that slot stays.
+     data" note on that slot stays. The Monte Carlo card shows the 0-games
+     note.
    - Simulation unavailable: unchanged notice. The PPG row and ROI card
-     still render.
+     still render. No small-sample note, since there's no simulation to
+     qualify.
 6. **Hidden for:** none. PPG applies to every position, including K and DEF.
    PTS / OPPORTUNITY already shows `—` for them.
 
@@ -62,8 +70,8 @@ trade-off.
   existing negative treatment. **No magenta** for a low PPG, a negative
   season-total line or the small-sample tag. Magenta stays reserved for
   worst player and drop actions.
-- The divergence note and small-sample tag are neutral muted text, not
-  warnings.
+- The divergence note, the small-sample tag and the Monte Carlo
+  small-sample note are neutral muted text, not warnings.
 - PPG numerals are Orbitron at weight 500 and right-aligned in the cell like
   the other rows. Show one decimal.
 - The games count is always visible. Never show PPG without it.
